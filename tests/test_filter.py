@@ -48,6 +48,21 @@ class Generator(unittest.TestCase):
                 generate.country_release(NOW)
             download.assert_called_once()
 
+    def test_reject_empty_publication_and_large_coverage_change(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "feed.json"
+            with patch.object(generate, "build", return_value=dict(fixture(), hosting={
+                "ipv4": generate.hosting(b"", 4), "ipv6": V6,
+            })), self.assertRaises(ValueError):
+                generate.publish(path, NOW)
+            self.assertFalse(path.exists())
+            previous = generate.serialize(fixture())
+            path.write_bytes(previous)
+            expanded = dict(fixture(), hosting={"ipv4": [["1.1.1.0", "1.1.1.255"]], "ipv6": V6})
+            with patch.object(generate, "build", return_value=expanded), self.assertRaisesRegex(ValueError, "coverage"):
+                generate.publish(path, NOW)
+            self.assertEqual(path.read_bytes(), previous)
+
     def test_keep_previous(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "feed.json"

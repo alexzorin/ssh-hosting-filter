@@ -113,6 +113,12 @@ def main():
 
         established = process(client, CLIENT, sources[2], targets[0], "22")
         assert established.stdout.readline().strip() == "connected"
+        try:
+            apply.transaction(apply.live(), "invalid nft syntax")
+        except subprocess.CalledProcessError:
+            pass
+        else:
+            raise AssertionError("invalid nft candidate accepted")
         for offset, target in zip((0, 4), targets):
             for index, expected in enumerate((42, 0, 0, 42)):
                 check(sources[offset + index], target, expected)
