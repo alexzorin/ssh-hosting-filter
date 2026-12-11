@@ -1,0 +1,19 @@
+name: Check feed age
+on:
+  schedule:
+    - cron: '31 0 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  freshness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Fail if the public feed is overdue or invalid
+        env:
+          REPOSITORY: ${{ github.repository }}
+        run: python3 scripts/check_feed.py "https://raw.githubusercontent.com/$REPOSITORY/generated/feed.json"

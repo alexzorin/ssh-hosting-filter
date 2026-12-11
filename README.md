@@ -72,7 +72,7 @@ Keep the local config and snapshots if you plan to reinstall. To discard them, r
 
 ## Publishing and testing
 
-An external monitor can run `python3 scripts/check_feed.py https://raw.githubusercontent.com/alexzorin/ssh-hosting-filter/generated/feed.json` and alert on a nonzero exit. Append IP addresses to print hosting and AU membership.
+The separate Check feed age workflow fails when the public snapshot is overdue or invalid. Enable GitHub Actions failure notifications for the repository. An external monitor can run `python3 scripts/check_feed.py https://raw.githubusercontent.com/alexzorin/ssh-hosting-filter/generated/feed.json` and alert on a nonzero exit. Append IP addresses to print hosting and AU membership.
 
 The daily publisher and manual dispatch validate a complete snapshot before pushing to `generated`. `inputs_changed` compares upstream input digests and release metadata with the previous snapshot. `generated_at` advances on successful heartbeat publications. Before overriding a count or coverage rejection, inspect the source changes and review a change to the generator limits in `main`. See [data attribution](DATA-LICENSES.md).
 
