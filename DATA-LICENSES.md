@@ -1,6 +1,6 @@
 # Data attribution
 
-Hosting and VPN ranges are normalized from the [X4BNet datacenter lists](https://github.com/X4BNet/lists_vpn#license). X4BNet's published builds use the [IPLocate IP to ASN database](https://www.iplocate.io/). IP address data powered by IPLocate.io, licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The derived IPLocate ranges remain available under that license. The transformation converts prefixes to inclusive ranges and merges overlapping and adjacent ranges. See [upstream build attribution](https://github.com/X4BNet/lists_vpn/blob/main/output/ASN-DATABASE.txt).
+Hosting and VPN ranges are normalized from the [X4BNet datacenter lists](https://github.com/X4BNet/lists_vpn#license). X4BNet's published builds use the [IPLocate IP to ASN database](https://www.iplocate.io/). IP address data powered by IPLocate.io, licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The derived IPLocate ranges remain available under that license. The transformation converts prefixes to inclusive ranges and merges overlapping and adjacent ranges. See [upstream build attribution](https://github.com/X4BNet/lists_vpn#asn-database).
 
 IP Geolocation by [DB-IP.com](https://db-ip.com), [IP to Country Lite](https://db-ip.com/db/download/ip-to-country-lite), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). This project selects Australian ranges and normalizes their representation. Each feed identifies the selected monthly release.
 
