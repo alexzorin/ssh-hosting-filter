@@ -1,0 +1,10 @@
+[Unit]
+Description=Refresh SSH hosting filter daily
+
+[Timer]
+OnCalendar=*-*-* 05:43:00 UTC
+RandomizedDelaySec=45min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

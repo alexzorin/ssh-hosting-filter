@@ -1,0 +1,8 @@
+[Unit]
+Description=Refresh SSH hosting filter data
+Wants=network-online.target
+After=network-online.target ssh-hosting-filter-boot.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/ssh-hosting-filter refresh

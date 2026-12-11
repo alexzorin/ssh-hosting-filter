@@ -1,0 +1,41 @@
+name: Publish feed
+on:
+  schedule:
+    - cron: '23 3 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: publish-generated
+  cancel-in-progress: false
+jobs:
+  publish:
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: source
+      - name: Prepare generated branch
+        working-directory: source
+        run: |
+          if git ls-remote --exit-code origin refs/heads/generated; then
+            git fetch origin refs/heads/generated
+            git worktree add --detach ../publication FETCH_HEAD
+          else
+            status=$?
+            test "$status" -eq 2
+            git worktree add --detach ../publication HEAD
+            git -C ../publication checkout --orphan generated
+            git -C ../publication rm -rf .
+          fi
+      - name: Validate and publish snapshot
+        run: |
+          python3 source/scripts/generate.py publication/feed.json
+          cp source/DATA-LICENSES.md publication/
+          git -C publication add feed.json DATA-LICENSES.md
+          git -C publication -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m 'Publish validated feed snapshot'
+          git -C publication push origin HEAD:refs/heads/generated

@@ -1,0 +1,36 @@
+name: Release installer
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          python3 -m unittest discover -s tests -v
+          python3 scripts/build_release.py "$GITHUB_REF_NAME" "$GITHUB_REPOSITORY" dist
+          bash -n dist/install.sh
+          cd dist
+          sha256sum -c install.sh.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer
+          path: dist/
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: installer
+      - run: gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes install.sh install.sh.sha256
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}

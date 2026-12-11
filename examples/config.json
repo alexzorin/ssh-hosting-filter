@@ -1,0 +1,6 @@
+{
+  "public_interfaces": ["eth0"],
+  "ssh_port": 22,
+  "allow_country": null,
+  "hosting_exemptions": []
+}
