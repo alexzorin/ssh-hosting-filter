@@ -101,7 +101,8 @@ def validate(data, now=None):
     stamp = feed["generated_at"]
     if not re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z", stamp):
         raise ValueError("expected RFC 3339 UTC timestamp")
-    generated = dt.datetime.fromisoformat(stamp)
+    # Python < 3.11 requires a numeric UTC offset.
+    generated = dt.datetime.fromisoformat(stamp[:-1] + "+00:00")
     if now is not None and not now - dt.timedelta(days=7) <= generated <= now + dt.timedelta(minutes=5):
         raise ValueError("feed stale or clock skew exceeds five minutes")
     if not isinstance(feed["sources"], dict) or not feed["sources"]:

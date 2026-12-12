@@ -7,7 +7,7 @@ Drop new SSH connections from hosting and VPN ranges at the public interface. Op
 Install prerequisites with `sudo apt-get install systemd nftables python3 curl ca-certificates`. Confirm your public ingress interface and SSH port. If you administer the system over public SSH, check the source shown by `SSH_CONNECTION` against the feed and keep an existing session or console available until you have authenticated in a fresh session.
 
 ```bash
-installer=$(mktemp) && curl -fsSL https://github.com/alexzorin/ssh-hosting-filter/releases/download/v1.0.0/install.sh -o "$installer" && sudo bash "$installer" --public-interface eth0
+installer=$(mktemp) && curl -fsSL https://github.com/alexzorin/ssh-hosting-filter/releases/download/v1.0.1/install.sh -o "$installer" && sudo bash "$installer" --public-interface eth0
 ```
 
 Use `--public-interface` once per public interface. Use `--ssh-port` for a port other than TCP/22, `--allow-country AU` to require an Australian source, and `--exempt-hosting CIDR` once per hosting exemption. Add `--check` to download and validate the feed and check the candidate with nftables before activation. Re-running a tagged installer preserves existing settings for omitted options. Repeated interface or exemption flags supply the complete replacement list for that setting.
@@ -15,7 +15,7 @@ Use `--public-interface` once per public interface. Use `--ssh-port` for a port 
 For manual verification, download both assets into a fresh directory and compare the checksum before running the installer.
 
 ```bash
-base=https://github.com/alexzorin/ssh-hosting-filter/releases/download/v1.0.0
+base=https://github.com/alexzorin/ssh-hosting-filter/releases/download/v1.0.1
 curl -fsSLO "$base/install.sh" &&
 curl -fsSLO "$base/install.sh.sha256" &&
 sha256sum -c install.sh.sha256 &&
