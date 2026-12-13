@@ -3,7 +3,7 @@ mod firewall;
 
 use std::{
     fs::{self, DirBuilder, File, OpenOptions},
-    io::{ErrorKind, Write},
+    io::{BufReader, ErrorKind, Write},
     os::unix::fs::{DirBuilderExt, OpenOptionsExt},
     path::Path,
     process::ExitCode,
@@ -13,7 +13,7 @@ use anyhow::{Context, Result, ensure};
 use chrono::{DateTime, Utc};
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use ipnet::IpNet;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, de::IgnoredAny};
 use tempfile::NamedTempFile;
 
 const STATE: &str = "/var/lib/ssh-hosting-filter";
@@ -71,6 +71,13 @@ impl Config {
 struct Snapshot {
     generated_at: DateTime<Utc>,
     rules: String,
+}
+
+#[derive(Deserialize)]
+struct SnapshotMetadata {
+    generated_at: DateTime<Utc>,
+    #[serde(rename = "rules")]
+    _rules: IgnoredAny,
 }
 
 #[derive(Parser)]
@@ -137,23 +144,34 @@ fn run(command: Command) -> Result<()> {
         Command::Refresh => {
             let file = File::open(CONFIG)
                 .with_context(|| format!("open {CONFIG}; configure the filter first"))?;
-            let config = serde_json::from_reader(file).context("parse local policy")?;
+            let config =
+                serde_json::from_reader(BufReader::new(file)).context("parse local policy")?;
             activate(config, false, false)
         }
         Command::Restore => {
-            if let Some(snapshot) = saved()? {
+            if let Some(file) = open_snapshot()? {
+                let snapshot: Snapshot =
+                    serde_json::from_reader(file).context("parse saved policy")?;
                 firewall::transaction(Some(&snapshot.rules), false)
                     .context("restore saved policy")?;
             }
             Ok(())
         }
         Command::Status => {
+            let saved_feed_timestamp = match open_snapshot()? {
+                Some(file) => {
+                    let metadata: SnapshotMetadata =
+                        serde_json::from_reader(file).context("parse saved policy")?;
+                    Some(metadata.generated_at)
+                }
+                None => None,
+            };
             println!(
                 "{}",
                 serde_json::json!({
                     "version": env!("CARGO_PKG_VERSION"),
                     "live_table": firewall::present()?,
-                    "saved_feed_timestamp": saved()?.map(|snapshot| snapshot.generated_at),
+                    "saved_feed_timestamp": saved_feed_timestamp,
                 })
             );
             Ok(())
@@ -165,7 +183,7 @@ fn run(command: Command) -> Result<()> {
 
 fn configure(args: Configure) -> Result<()> {
     let mut config: Config = match File::open(CONFIG) {
-        Ok(file) => serde_json::from_reader(file).context("parse local policy")?,
+        Ok(file) => serde_json::from_reader(BufReader::new(file)).context("parse local policy")?,
         Err(error) if error.kind() == ErrorKind::NotFound => Config {
             public_interfaces: Vec::new(),
             ssh_port: 22,
@@ -223,11 +241,9 @@ fn activate(mut config: Config, check: bool, save_config: bool) -> Result<()> {
     Ok(())
 }
 
-fn saved() -> Result<Option<Snapshot>> {
+fn open_snapshot() -> Result<Option<BufReader<File>>> {
     match File::open(ACTIVE) {
-        Ok(file) => serde_json::from_reader(file)
-            .map(Some)
-            .context("parse saved policy"),
+        Ok(file) => Ok(Some(BufReader::new(file))),
         Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
         Err(error) => Err(error).with_context(|| format!("open {ACTIVE}")),
     }
@@ -259,7 +275,8 @@ fn adopt_v1() -> Result<()> {
     }
     let source = Path::new(STATE).join("snapshots.json");
     let file = File::open(&source).context("open the v1 boot snapshot")?;
-    let v1: V1State = serde_json::from_reader(file).context("read the v1 boot snapshot")?;
+    let v1: V1State =
+        serde_json::from_reader(BufReader::new(file)).context("read the v1 boot snapshot")?;
     let _: Config =
         serde_json::from_slice(&fs::read(CONFIG)?).context("read the v1 configuration")?;
     firewall::transaction(Some(&v1.current.rules), true)
