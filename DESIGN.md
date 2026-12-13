@@ -38,7 +38,7 @@ The kernel transaction and file rename are separate commit points. If a process 
 
 ## Distribution and handoff
 
-- **Package:** Have Debian own the binary and the systemd units. Use debhelper’s existing unit lifecycle support. Build the same source natively for `amd64` and `arm64` against the oldest supported Debian userspace. A version tag builds and tests both packages and publishes them with checksums. [`dh_installsystemd`](https://manpages.debian.org/bookworm/debhelper/dh_installsystemd.1.en.html)
+- **Package:** Have Debian own the binary and the systemd units. Use debhelper’s existing unit lifecycle support. Build the same source natively for `amd64` and `arm64` against the oldest supported Debian userspace. A version tag runs the unit tests, builds both packages, and publishes them with checksums. [`dh_installsystemd`](https://manpages.debian.org/bookworm/debhelper/dh_installsystemd.1.en.html)
 - **Upgrade:** Recognize an earlier installation by known ownership evidence. Under the lock, quiesce its scheduled writer and verify that its effective policy can be restored offline. Preserve administrator settings, the effective policy, timer enablement, and unit overrides. Hand the existing filter over to the packaged binary and units, then archive the superseded installer files. A retry must be able to finish an interrupted handoff. If ownership or offline restore cannot be established, stop before retiring the earlier installation.
 - **Data:** Treat the published snapshot as an input contract. Keep the existing scheduled and manually triggered GitHub Actions publisher and its independent freshness check. Hosts fetch only the final snapshot.
 

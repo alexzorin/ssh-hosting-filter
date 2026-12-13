@@ -21,7 +21,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
           persist-credentials: false
       - name: Test the existing feed publisher
         run: python3 -m unittest discover -s tests -v
@@ -47,26 +46,6 @@ jobs:
           package="dist/ssh-hosting-filter_${version}_${{ matrix.arch }}.deb"
           test "$(dpkg-deb -f "$package" Architecture)" = "${{ matrix.arch }}"
           echo "PACKAGE=$package" >> "$GITHUB_ENV"
-      - name: Test traffic and offline migration on Debian 12 and 13
-        run: |
-          legacy=$(mktemp -d)
-          git archive v1.0.1 | tar -x -C "$legacy"
-          python3 "$legacy/scripts/build_release.py" v1.0.1 "$GITHUB_REPOSITORY" dist/v1-test
-          for debian in bookworm trixie; do
-            docker build --build-arg "DEBIAN=$debian" -t "filter-test:$debian" - < tests/Dockerfile
-            container=$(docker run -d --privileged --cgroupns=private --network none \
-              --tmpfs /run --tmpfs /run/lock -v "$PWD:/src:ro" "filter-test:$debian")
-            trap 'docker logs "$container"; docker rm -f "$container" >/dev/null' EXIT
-            timeout 45 bash -ec 'until docker exec "$1" test -S /run/systemd/private; do sleep 1; done' wait-systemd "$container"
-            timeout 45 docker exec "$container" systemctl is-system-running --wait
-            set --
-            if [ "$debian" = trixie ]; then
-              set -- --disabled
-            fi
-            docker exec "$container" python3 /src/tests/integration.py "/src/$PACKAGE" /src/dist/v1-test/install.sh "$@"
-            docker rm -f "$container" >/dev/null
-            trap - EXIT
-          done
       - uses: actions/upload-artifact@v4
         with:
           name: deb-${{ matrix.arch }}

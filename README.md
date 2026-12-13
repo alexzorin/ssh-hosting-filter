@@ -40,4 +40,4 @@ The persistent timer fetches the [schema 1 feed](https://raw.githubusercontent.c
 
 The existing feed workflow validates the upstream data before publishing to `generated`. A separate scheduled freshness check monitors the public feed. See [data attribution](DATA-LICENSES.md).
 
-Stable version tags matching `Cargo.toml` and `debian/changelog` build Debian 12 packages natively for `amd64` and `arm64`. CI exercises real traffic and the package handoff on Debian 12 and 13 before publishing both packages with `SHA256SUMS`. [Design](DESIGN.md)
+Stable version tags matching `Cargo.toml` and `debian/changelog` build Debian 12 packages natively for `amd64` and `arm64`. CI runs the unit tests and publishes both packages with `SHA256SUMS`. The [manual integration test](tests/integration.py) exercises live traffic and the v1 package handoff on a disposable Debian system. [Design](DESIGN.md)
