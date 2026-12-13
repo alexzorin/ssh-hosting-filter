@@ -1,2 +1,1 @@
 systemd/* lib/systemd/system/
-examples/config.json usr/share/doc/ssh-hosting-filter/examples/

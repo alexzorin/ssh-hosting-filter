@@ -10,7 +10,7 @@ Download the package matching `dpkg --print-architecture` from [GitHub Releases]
 sudo apt install "./ssh-hosting-filter_2.0.0_$(dpkg --print-architecture).deb"
 ```
 
-**Upgrading a v1 script installation** takes just the package installation. The package takes over the scripts and units while preserving the live policy and settings. See [migration details](MIGRATION.md) for the backup location and other legacy setups.
+**Upgrading a v1 script installation** takes just the package installation. The package takes over the scripts and units while preserving the live policy and settings. The previous installer files are archived in `/var/lib/ssh-hosting-filter/v1/`.
 
 **On a fresh host**, choose the public interface before activating the filter. Keep a working SSH session or console available, and verify access from a second session after activation.
 
@@ -40,4 +40,4 @@ The persistent timer fetches the [schema 1 feed](https://raw.githubusercontent.c
 
 The existing feed workflow validates the upstream data before publishing to `generated`. A separate scheduled freshness check monitors the public feed. See [data attribution](DATA-LICENSES.md).
 
-Stable version tags matching `Cargo.toml` and `debian/changelog` build Debian 12 packages natively for `amd64` and `arm64`. CI runs the unit tests and publishes both packages with `SHA256SUMS`. The [manual integration test](tests/integration.py) exercises live traffic and the v1 package handoff on a disposable Debian system. [Design](DESIGN.md)
+Stable version tags matching `Cargo.toml` and `debian/changelog` build Debian 12 packages natively for `amd64` and `arm64`. CI runs the unit tests and publishes both packages with `SHA256SUMS`. The [manual integration test](tests/integration.py) exercises live traffic and the v1 package handoff on a disposable Debian system.
