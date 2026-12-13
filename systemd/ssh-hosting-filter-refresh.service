@@ -1,8 +1,9 @@
 [Unit]
 Description=Refresh SSH hosting filter data
+ConditionPathExists=/etc/ssh-hosting-filter/config.json
 Wants=network-online.target
 After=network-online.target ssh-hosting-filter-boot.service
 
 [Service]
 Type=oneshot
-ExecStart=/usr/local/sbin/ssh-hosting-filter refresh
+ExecStart=/usr/sbin/ssh-hosting-filter refresh

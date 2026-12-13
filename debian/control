@@ -1,0 +1,14 @@
+Source: ssh-hosting-filter
+Section: net
+Priority: optional
+Maintainer: Alex Zorin <alex@zorin.au>
+Build-Depends: debhelper-compat (= 13), cargo, rustc (>= 1.89), libnftables-dev, pkg-config
+Standards-Version: 4.6.2
+Rules-Requires-Root: no
+
+Package: ssh-hosting-filter
+Architecture: amd64 arm64
+Depends: ${misc:Depends}, ${shlibs:Depends}, ca-certificates, systemd, util-linux
+Description: Filter new SSH connections from hosting and VPN ranges
+ Applies an IPv4 and IPv6 nftables policy to selected interfaces, with an
+ optional Australian source requirement and offline restore at boot.

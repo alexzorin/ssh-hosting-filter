@@ -1,14 +1,12 @@
 import datetime as dt
 import gzip
 from pathlib import Path
-import subprocess
 import sys
 import tempfile
 import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-import apply
 import feed
 import generate
 
@@ -73,7 +71,7 @@ class Generator(unittest.TestCase):
             self.assertEqual(path.read_bytes(), previous)
 
 
-class Updater(unittest.TestCase):
+class FeedValidation(unittest.TestCase):
     def test_feed_validation(self):
         for key, value in (("schema_version", True), ("schema_version", 2),
                            ("generated_at", "2026-11-01T00:00:00Z"),
@@ -82,34 +80,6 @@ class Updater(unittest.TestCase):
                            ("hosting", {"ipv4": V4 * 2, "ipv6": V6})):
             with self.subTest(key=key, value=value), self.assertRaises((ValueError, KeyError)):
                 feed.validate(generate.serialize(dict(fixture(), **{key: value})), NOW)
-
-    def test_config_validation(self):
-        with patch.object(apply.socket, "if_nameindex", return_value=[(1, "eth0")]):
-            valid = dict(apply.DEFAULT, public_interfaces=["eth0"])
-            self.assertEqual(apply.config(valid), valid)
-            for overrides in ({"public_interfaces": ["missing"]}, {"ssh_port": 0},
-                              {"ssh_port": 65536}, {"ssh_port": True}):
-                with self.assertRaises(ValueError):
-                    apply.config(dict(valid, **overrides))
-
-    def test_runtime_failure_and_unchanged(self):
-        old = {"current": {"rules": "old"}, "previous": {"rules": "older"}}
-        new = {"rules": "new"}
-        with tempfile.TemporaryDirectory() as folder, patch.object(apply, "STATE", Path(folder)):
-            path = Path(folder) / "snapshots.json"
-            apply.save(path, old)
-            with patch.object(apply, "transaction", side_effect=subprocess.CalledProcessError(1, "nft")):
-                with self.assertRaises(subprocess.CalledProcessError):
-                    apply.activate(old, "old live", new)
-            self.assertEqual(apply.read(path), old)
-            with patch.object(apply, "transaction") as transaction, patch.object(apply, "live", return_value="new live"):
-                with patch.object(apply, "save", side_effect=OSError), self.assertRaises(OSError):
-                    apply.activate(old, "old live", new)
-                self.assertEqual(transaction.call_args_list[-1].args, ("new live", "old live"))
-                transaction.reset_mock()
-                apply.activate(old, "old live", dict(old["current"], generated_at="renewed"))
-                transaction.assert_not_called()
-            self.assertEqual(apply.read(path)["previous"], old["previous"])
 
 
 if __name__ == "__main__":

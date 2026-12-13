@@ -1,19 +1,74 @@
-name: Tests
+name: Test and package
 on:
   pull_request:
   push:
     branches: [main]
+  workflow_call:
 permissions:
   contents: read
 jobs:
-  test:
-    runs-on: ubuntu-latest
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           persist-credentials: false
-      - run: python3 -m unittest discover -s tests -v
-      - run: |
-          sudo apt-get update
-          sudo apt-get install -y nftables iproute2
-          sudo python3 tests/integration.py
+      - name: Test the existing feed publisher
+        run: python3 -m unittest discover -s tests -v
+      - name: Build on Debian 12
+        env:
+          SSH_HOSTING_FILTER_REPOSITORY: ${{ github.repository }}
+        run: |
+          mkdir -p dist
+          docker run --rm -v "$PWD:/src" -w /src -e SSH_HOSTING_FILTER_REPOSITORY \
+            rust:1.96-bookworm@sha256:a339861ae23e9abb272cea45dfafde21760d2ce6577a70f8a926153677902663 sh -ec '
+              apt-get update -qq
+              apt-get install -y -qq --no-install-recommends debhelper libnftables-dev
+              rustup component add rustfmt clippy
+              cargo fmt --check
+              cargo clippy --locked --all-targets -- -D warnings
+              dpkg-buildpackage -b -us -uc -d
+              cp /ssh-hosting-filter_*.deb dist/
+            '
+          version=$(dpkg-parsechangelog -SVersion)
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            test "$GITHUB_REF_NAME" = "v$version"
+          fi
+          package="dist/ssh-hosting-filter_${version}_${{ matrix.arch }}.deb"
+          test "$(dpkg-deb -f "$package" Architecture)" = "${{ matrix.arch }}"
+          echo "PACKAGE=$package" >> "$GITHUB_ENV"
+      - name: Test traffic and offline migration on Debian 12 and 13
+        run: |
+          legacy=$(mktemp -d)
+          git archive v1.0.1 | tar -x -C "$legacy"
+          python3 "$legacy/scripts/build_release.py" v1.0.1 "$GITHUB_REPOSITORY" dist/v1-test
+          for debian in bookworm trixie; do
+            docker build --build-arg "DEBIAN=$debian" -t "filter-test:$debian" - < tests/Dockerfile
+            container=$(docker run -d --privileged --cgroupns=private --network none \
+              --tmpfs /run --tmpfs /run/lock -v "$PWD:/src:ro" "filter-test:$debian")
+            trap 'docker logs "$container"; docker rm -f "$container" >/dev/null' EXIT
+            timeout 45 bash -ec 'until docker exec "$1" test -S /run/systemd/private; do sleep 1; done' wait-systemd "$container"
+            timeout 45 docker exec "$container" systemctl is-system-running --wait
+            set --
+            if [ "$debian" = trixie ]; then
+              set -- --disabled
+            fi
+            docker exec "$container" python3 /src/tests/integration.py "/src/$PACKAGE" /src/dist/v1-test/install.sh "$@"
+            docker rm -f "$container" >/dev/null
+            trap - EXIT
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deb-${{ matrix.arch }}
+          path: ${{ env.PACKAGE }}
+          if-no-files-found: error

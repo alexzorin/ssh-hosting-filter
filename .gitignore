@@ -1,3 +1,11 @@
 __pycache__/
 dist/
 /config.json
+/target/
+/debian/.debhelper/
+/debian/debhelper-build-stamp
+/debian/files
+/debian/ssh-hosting-filter/
+/debian/ssh-hosting-filter.debhelper.log
+/debian/ssh-hosting-filter.*.debhelper
+/debian/ssh-hosting-filter.substvars

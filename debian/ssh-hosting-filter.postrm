@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+
+if [ "$1" = purge ]; then
+    state=/var/lib/ssh-hosting-filter
+    rm -f "$state/active.json" "$state/lock" /etc/ssh-hosting-filter/config.json
+    rm -rf "$state/v1"
+    rmdir "$state" /etc/ssh-hosting-filter 2>/dev/null || true
+fi
+
+#DEBHELPER#

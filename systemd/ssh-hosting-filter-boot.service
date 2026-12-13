@@ -1,5 +1,6 @@
 [Unit]
 Description=Restore saved SSH hosting filter
+ConditionPathExists=/var/lib/ssh-hosting-filter/active.json
 DefaultDependencies=no
 Wants=network-pre.target
 After=local-fs.target nftables.service
@@ -8,7 +9,7 @@ Conflicts=shutdown.target
 
 [Service]
 Type=oneshot
-ExecStart=/usr/local/sbin/ssh-hosting-filter boot
+ExecStart=/usr/sbin/ssh-hosting-filter restore
 RemainAfterExit=yes
 
 [Install]

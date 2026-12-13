@@ -1,30 +1,11 @@
-# Replace the legacy Australia SSH filter
+# Upgrade an existing installation
 
-Perform this on one host at a time with console or private access. Record the legacy unit names and their enablement and active states. Back up the settings, generator, saved rules and running table to a root-only directory.
+Install the `.deb` as described in the [README](README.md#install-or-upgrade). For a v1 installer-managed host, the package validates the saved boot policy locally before retiring the old updater. It keeps the live table and local settings, transfers the standard unit enablement, and archives the old updater, units, and snapshots in `/var/lib/ssh-hosting-filter/v1/`. A rejected import keeps the old launcher available. Re-run package configuration after correcting the reported problem.
 
-```bash
-sudo sh -c 'umask 077; nft -nn list table inet ssh_au > /root/ssh_au.before.nft'
-```
+Verify the unit paths and restart behavior on one host before rolling out more widely. If you have a custom unit override that names a v1 script path directly, update it to invoke the packaged command.
 
-Compare the exact legacy port, interface, country and exemption policy against the new settings. Review source coverage differences between the saved legacy allowlist and the current feed, including the normal administrator source paths. Stop and disable the old timer and ensure its service has finished. Disable the legacy boot loader after backing it up, without stopping it if its stop action removes live rules.
+## Standalone Australia-only filter
 
-Download and verify the tagged installer as described in the README. For the Proxmox host, use `vmbr0`. For the app container use `eth0`. Include each exemption from that host as its own `--exempt-hosting` flag. First run the installer with the same arguments and `--check`, then repeat without `--check` to activate.
+For installations managed by a different installer or with an `inet ssh_au` table, arrange console or private access and inventory the old timer, boot loader, rules, and configuration. Back up the live table and settings. Stop the old timer and wait for any refresh to finish. Disable its boot loader once you are ready to hand over policy.
 
-```bash
-sudo bash install.sh --public-interface eth0 --ssh-port 22 --allow-country AU --replace-legacy-ssh-au
-```
-
-The migration option requires a first install. It checks and applies one nftables transaction that removes `inet ssh_au` and installs `inet ssh_hosting_filter`. Confirm a fresh authenticated public or private SSH login matching the intended admin path, verify app or host health, and start the new refresh service manually. Keep the legacy timer disabled.
-
-To reverse the cutover, stop and disable the new timer and boot unit, then stop the new refresh service. While connected through the console or a private path, restore the legacy table and remove the new table in one transaction.
-
-```bash
-sudo sh -ec '
-  umask 077
-  { printf "delete table inet ssh_hosting_filter\n"; cat /root/ssh_au.before.nft; } > /root/ssh-au-reverse.nft
-  nft --check --file /root/ssh-au-reverse.nft
-  nft --file /root/ssh-au-reverse.nft
-'
-```
-
-Restore the old generator and saved state as needed. Restore legacy boot and timer enablement and active states from the inventory. Verify a fresh authenticated login. Archive the replacement's local state and uninstall its files if a future first-install migration will be required.
+Use the new package’s `configure --check` with the interface, port, country, and exemptions for that host. Activate the packaged filter while the old table still provides coverage. Confirm the new table and boot snapshot are present, then remove the old table in a deliberate cutover and verify a fresh SSH login. Keep the backed-up table available for restoring from the console.

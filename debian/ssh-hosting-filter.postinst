@@ -1,0 +1,118 @@
+#!/bin/sh
+set -eu
+
+state=/var/lib/ssh-hosting-filter
+archive=$state/v1
+launcher=/usr/local/sbin/ssh-hosting-filter
+boot=ssh-hosting-filter-boot.service
+timer=ssh-hosting-filter-refresh.timer
+refresh=ssh-hosting-filter-refresh.service
+
+v1_launcher() {
+    [ -f "$launcher" ] && [ ! -L "$launcher" ] && cmp -s "$launcher" - <<'V1'
+#!/bin/sh
+exec /usr/bin/python3 /usr/local/lib/ssh-hosting-filter/apply.py "$@"
+V1
+}
+
+move_enablement() {
+    link=/etc/systemd/system/$1.wants/$2
+    if [ -L "$link" ]; then
+        case "$(readlink "$link")" in
+            "../$2"|"/etc/systemd/system/$2") ln -sfnT "/lib/systemd/system/$2" "$link" ;;
+        esac
+    fi
+}
+
+migrate() (
+    umask 077
+    install -d -m 0700 "$archive"
+    if v1_launcher && [ ! -f "$archive/launcher" ]; then
+        cp -p "$launcher" "$archive/launcher.tmp"
+        mv -T "$archive/launcher.tmp" "$archive/launcher"
+    fi
+
+    if [ ! -f "$archive/timer-state" ]; then
+        if [ -d /run/systemd/system ] && systemctl is-active --quiet "$timer"; then
+            echo active >"$archive/timer-state.tmp"
+        else
+            echo inactive >"$archive/timer-state.tmp"
+        fi
+        mv -T "$archive/timer-state.tmp" "$archive/timer-state"
+    fi
+    if [ -d /run/systemd/system ]; then
+        if systemctl is-active --quiet "$timer"; then
+            systemctl stop "$timer"
+        fi
+        # Let the old updater finish any transaction before retiring its files.
+        timeout 420 sh -ec '
+            while [ -n "$(systemctl show -p Job --value "$1")" ]; do sleep 1; done
+        ' wait-for-refresh "$refresh"
+    fi
+
+    exec 9>>"$state/lock"
+    flock -x 9
+    if [ -f "$state/snapshots.json" ]; then
+        if ! /usr/sbin/ssh-hosting-filter adopt-v1; then
+            if [ -d /run/systemd/system ] && [ "$(cat "$archive/timer-state")" = active ]; then
+                systemctl start "$timer"
+            fi
+            exit 1
+        fi
+    else
+        test -s "$state/active.json"
+    fi
+
+    move_enablement multi-user.target "$boot"
+    move_enablement timers.target "$timer"
+    for unit in "$boot" "$timer" "$refresh"; do
+        path=/etc/systemd/system/$unit
+        if [ -f "$path" ] && [ ! -L "$path" ]; then
+            mv -T "$path" "$archive/$unit"
+        fi
+    done
+    if [ -d /run/systemd/system ]; then
+        systemctl daemon-reload
+    fi
+
+    if [ -f "$state/snapshots.json" ]; then
+        mv "$state/snapshots.json" "$archive/snapshots.json"
+    fi
+    if v1_launcher; then
+        rm "$launcher"
+    fi
+    lib=/usr/local/lib/ssh-hosting-filter
+    if [ -d "$lib" ] && [ ! -L "$lib" ]; then
+        for file in apply.py feed.py __pycache__; do
+            if [ -e "$lib/$file" ]; then mv -T "$lib/$file" "$archive/$file"; fi
+        done
+        rmdir "$lib" 2>/dev/null || true
+    fi
+    if [ -f "$state/refresh.json" ]; then
+        mv "$state/refresh.json" "$archive/refresh.json"
+    fi
+    flock -u 9
+    if [ -d /run/systemd/system ] && [ "$(cat "$archive/timer-state")" = active ]; then
+        systemctl start "$timer"
+    fi
+    touch "$archive/complete"
+)
+
+fresh=no
+if [ "$1" = configure ]; then
+    if [ ! -f "$archive/complete" ] && { v1_launcher || [ -f "$archive/launcher" ]; }; then
+        migrate
+    elif [ -z "${2:-}" ] && [ ! -f "$archive/complete" ]; then
+        fresh=yes
+        deb-systemd-helper enable "$boot" "$timer" >/dev/null
+    fi
+fi
+
+#DEBHELPER#
+
+if [ "$1" = configure ] && [ -d /run/systemd/system ]; then
+    systemctl daemon-reload
+    if [ "$fresh" = yes ]; then
+        deb-systemd-invoke start "$timer" >/dev/null
+    fi
+fi

@@ -1,0 +1,5 @@
+ssh-hosting-filter (2.0.0) unstable; urgency=medium
+
+  * Package the host filter for amd64 and arm64 and adopt v1 installations.
+
+ -- Alex Zorin <alex@zorin.au>  Mon, 14 Dec 2026 00:00:00 +0000

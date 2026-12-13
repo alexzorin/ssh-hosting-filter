@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+
+if [ "$1" = remove ] && [ -d /run/systemd/system ]; then
+    deb-systemd-invoke stop ssh-hosting-filter-refresh.timer ssh-hosting-filter-refresh.service ssh-hosting-filter-boot.service >/dev/null
+    if [ -f /var/lib/ssh-hosting-filter/active.json ]; then
+        /usr/sbin/ssh-hosting-filter remove-table
+    fi
+fi
+
+#DEBHELPER#
